@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.16)
+project(network_homework LANGUAGES CXX)
+find_package(Threads REQUIRED)
+add_executable(network src/main.cpp)
+target_compile_features(network PRIVATE cxx_std_17)
+target_compile_options(network PRIVATE -Wall -Wextra -Wpedantic)
+target_link_libraries(network PRIVATE Threads::Threads)

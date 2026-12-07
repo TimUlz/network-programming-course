@@ -1,0 +1,4 @@
+build/
+__pycache__/
+tickets.log
+.DS_Store

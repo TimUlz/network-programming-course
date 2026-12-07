@@ -1,0 +1,5 @@
+02-game
+rock / scissors → win / lose
+paper / paper → draw / draw
+scissors / rock → lose / win
+Проверка пройдена.
