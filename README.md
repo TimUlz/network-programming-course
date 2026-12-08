@@ -19,11 +19,14 @@
 | 08.12 | Повторение ООП на примере сокетов | [ДЗ 1](zadaniya/01-tcp.pdf) | [Классы TCP](moi-raboty/01-tcp) |
 | 10.12 | Вопросы к дифзачёту | [Список вопросов](zadaniya/05-exam.pdf) | [Конспект из 14 ответов](moi-raboty/05-exam/README.md) |
 
+| — | TFTP: запись файла на сервер | [Базовый сервер](https://github.com/worriedlemon/TOPCollege-SysNet/tree/tftp_proto) | [Обработка WRQ](moi-raboty/06-tftp) |
+
 ## Сборка и проверка
 
     cmake -S . -B build
     cmake --build build
     python3 tests/check.py
+    python3 tests/check_tftp.py
 
 Программные работы используют POSIX-сокеты и запускаются на macOS и Linux. Сервер слушает 127.0.0.1. Порт 0 позволяет системе выбрать свободный порт, который выводится после READY. Общая библиотечная часть в src/tcp.hpp, режимы работы в src/main.cpp. Условие ДЗ 1 ссылается на [учебный репозиторий](https://github.com/worriedlemon/TOPCollege-SysNet).
 

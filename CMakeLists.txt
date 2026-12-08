@@ -5,3 +5,8 @@ add_executable(network src/main.cpp)
 target_compile_features(network PRIVATE cxx_std_17)
 target_compile_options(network PRIVATE -Wall -Wextra -Wpedantic)
 target_link_libraries(network PRIVATE Threads::Threads)
+
+add_executable(tftp_server tftp_server/server.cpp)
+target_compile_features(tftp_server PRIVATE cxx_std_17)
+target_compile_options(tftp_server PRIVATE -Wall -Wextra -Wpedantic)
+target_compile_definitions(tftp_server PRIVATE FILES_PATH="${CMAKE_CURRENT_SOURCE_DIR}/tftp_server/files")

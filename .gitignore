@@ -2,3 +2,6 @@ build/
 __pycache__/
 tickets.log
 .DS_Store
+
+/tftp_server/files/*
+!/tftp_server/files/hello.txt
