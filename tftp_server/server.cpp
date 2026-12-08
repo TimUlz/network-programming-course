@@ -1,3 +1,41 @@
+// Основа учебных комментариев — ветка tftp_proto. Форматы ERROR и WRQ уточнены.
+// https://github.com/worriedlemon/TOPCollege-SysNet/tree/tftp_proto
+// TFTP - Trivial FTP, описан в RFC 1350
+// TFTP - бинарный, формат пакета:
+//
+// +--------------+--------------------------------+
+// | OC (2 б. BE) |          DATA (514 б.)         |
+// +--------------+--------------------------------+
+//
+// TFTP построен поверх протокола UDP и для него выделен основной порт 69.
+// Команды посылаются вместе с данными:
+// 0x0001 = RRQ (Read Request) - запрос на чтение (получение файла с удаленного ресурса)
+// 0x0002 = WRQ (Write Request) - запрос на запись (передача файла на удаленный ресурс)
+// 0x0003 = DATA - отправляемые данные файла
+// 0x0004 = ACK (Acknowledged) - подтверждение получения данных
+// 0x0005 = ERROR - пакет данных, хранящий ошибочное сообщение
+//
+// 1) Для RRQ/WRQ:
+// +--------------+-----------------+----+-----------------+----+
+// | OC (2 б. BE) | PATH (C-string) | \0 | MODE (C-string) | \0 | ...
+// +--------------+-----------------+----+-----------------+----+
+// 2) Для ERROR:
+// 2) Для ERROR:
+// | OC (2 б. BE) | Код ошибки (2 б. BE) | Сообщение | \0 |
+// 3) Для DATA:
+// +--------------+--------------+---------------------------+
+// | OC (2 б. BE) | PN (2 б. BE) | BYTES (512 б. или меньше) |
+// +--------------+--------------+---------------------------+
+//
+// Здесь:
+// PN — номер блока. У запроса WRQ первый ответ — ACK 0, а DATA начинается с 1.
+// BYTES — полезная нагрузка; длина меньше 512 байт означает конец файла.
+// При размере файла, кратном 512 байтам, последний блок DATA пустой.
+// 4) Для ACK
+// +--------------+--------------+
+// | OC (2 б. BE) | PN (2 б. BE) |
+// +--------------+--------------+
+
 #include <arpa/inet.h>
 #include <fcntl.h>
 #include <poll.h>
@@ -39,6 +77,7 @@ public:
     int get() const { return fd_; }
 };
 
+// Двухбайтовые поля TFTP передаются в сетевом порядке (Big Endian).
 std::uint16_t word(const Bytes& p, std::size_t offset) {
     return static_cast<std::uint16_t>((p.at(offset) << 8) | p.at(offset + 1));
 }
@@ -72,6 +111,7 @@ Bytes receive(int fd, int milliseconds) {
     return Bytes(buffer.begin(), buffer.begin() + length);
 }
 
+// RRQ и WRQ содержат имя и режим, разделённые нулевыми байтами.
 std::string filename(const Bytes& p) {
     if (p.size() < 5 || p.size() > 516 || p.back() != 0)
         throw std::invalid_argument("Malformed request");
@@ -99,6 +139,7 @@ void write_all(int fd, const Bytes& p) {
     }
 }
 
+// Неполная загрузка остаётся во временном файле в той же папке.
 class Upload {
     std::string temporary_;
     FileDescriptor file_;
@@ -115,6 +156,7 @@ public:
     ~Upload() { ::unlink(temporary_.c_str()); }
     void append(const Bytes& p) { write_all(file_.get(), p); }
 
+    // Создаём итоговое имя атомарно. При совпадении пробуем суффикс _1, _2 и далее.
     fs::path publish(const fs::path& requested) {
         if (::fsync(file_.get()) < 0) fail("fsync");
         auto result = requested;
@@ -128,6 +170,7 @@ public:
     }
 };
 
+// Отправляем пакет и ждём ответ с нужным номером. По тайм-ауту повторяем отправку.
 Bytes exchange(int fd, const Bytes& outgoing, Opcode expected_opcode, std::uint16_t block) {
     for (int attempt = 0; attempt < retries; ++attempt) {
         send_packet(fd, outgoing);
@@ -153,6 +196,7 @@ Bytes exchange(int fd, const Bytes& outgoing, Opcode expected_opcode, std::uint1
     throw std::runtime_error("Transfer timed out");
 }
 
+// WRQ: ACK 0 запускает передачу, следующие ACK подтверждают записанные блоки.
 void write_request(int fd, const fs::path& requested) {
     Upload upload(requested.parent_path());
     auto ack = packet(ACK, 0);
@@ -183,6 +227,7 @@ void write_request(int fd, const fs::path& requested) {
     }
 }
 
+// RRQ: отправляем DATA с последовательными номерами и ждём ACK каждого блока.
 void read_request(int fd, const fs::path& path) {
     FileDescriptor input(::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK));
     struct stat status{};
@@ -206,6 +251,7 @@ int main(int argc, char** argv) {
         if (port < 0 || port > 65535) throw std::invalid_argument("Invalid port");
         const fs::path directory = argc > 2 ? argv[2] : FILES_PATH;
         fs::create_directories(directory);
+        // AF_INET выбирает IPv4, SOCK_DGRAM — UDP. Сокет слушает только localhost.
         const FileDescriptor listener(::socket(AF_INET, SOCK_DGRAM, 0));
         sockaddr_in address{};
         address.sin_family = AF_INET;
@@ -226,6 +272,7 @@ int main(int argc, char** argv) {
             if (n < 0 && errno == EINTR) continue;
             if (n < 0) fail("recvfrom");
             const Bytes request(buffer.begin(), buffer.begin() + n);
+            // У каждой передачи свой UDP-порт, с него же отправляется первый ответ.
             FileDescriptor transfer(::socket(AF_INET, SOCK_DGRAM, 0));
             if (::connect(transfer.get(), reinterpret_cast<sockaddr*>(&peer), sizeof(peer)) < 0)
                 fail("connect");
